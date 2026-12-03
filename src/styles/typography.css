@@ -65,6 +65,14 @@
       @apply opacity-75;
     }
 
+    .table-scroll {
+      @apply my-7 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+
+      > table {
+        @apply my-0;
+      }
+    }
+
     table {
       th,
       td {
