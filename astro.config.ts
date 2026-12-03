@@ -19,6 +19,7 @@ import {
 import { transformerFileName } from "./src/utils/transformers/fileName";
 import { SITE } from "./src/config";
 import contentReload from "./src/utils/contentReload";
+import rehypeScrollableTables from "./src/utils/rehypeScrollableTables";
 
 // https://astro.build/config
 export default defineConfig({
@@ -120,6 +121,7 @@ export default defineConfig({
         remarkToc,
         [remarkCollapse, { test: "Table of contents" }],
       ],
+      rehypePlugins: [rehypeScrollableTables],
     }),
     shikiConfig: {
       // For more themes, visit https://shiki.style/themes
