@@ -48,7 +48,7 @@
     "prettier-plugin-tailwindcss": "^0.8.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.63.0",
-    "wrangler": "^4.154.0",
+    "wrangler": "^4.171.0",
     "zod": "^4.4.3"
   },
   "overrides": {
