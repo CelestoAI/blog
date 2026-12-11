@@ -24,11 +24,11 @@ A remote build cache fixes that. The first build stores each compiled step; ever
 | Remote cache, warm                 | 439–505 s |  433 s |
 | Cache hits on the warm runs        | 99.7–100% |    97% |
 
-Each build runs 12,151 actions. About 9,000 of them compile C and C++ (the LLVM toolchain runtimes, OpenSSL and SQLite); the Rust crates come after. Dependency download is not timed. The [benchmark workflow](https://github.com/CelestoAI/ci-benchmarks/blob/main/.github/workflows/cache-bazel-rust.yml) is public, so you can rerun it.
+Each build runs 12,151 actions, from the Rust toolchain and native dependencies up to the final `codex` binary. Dependency download is not timed. The [benchmark workflow](https://github.com/CelestoAI/ci-benchmarks/blob/main/.github/workflows/cache-bazel-rust.yml) is public, so you can rerun it.
 
 ## Why a folder cache falls short
 
-Most Rust projects save `target/` and `~/.cargo` with `actions/cache`, often through `Swatinem/rust-cache`. That helps, and you should do it. On one of our own Rust jobs it cut 255 seconds to 144.
+Most Rust projects save `target/` and `~/.cargo` with `actions/cache`, often through `Swatinem/rust-cache`. That helps, and you should do it.
 
 A folder cache has limits, though. The whole archive downloads before the build starts. It grows until you rotate the key, and a new key throws everything away. Two pull requests can't share each other's work.
 
@@ -55,17 +55,17 @@ build --remote_upload_local_results=false
 
 By default `--jobs` matches the CPU count. That suits compilation, where each step keeps a CPU busy. A cache hit uses almost no CPU: it is a network round trip and a download.
 
-On a smaller C++ project ([abseil-cpp](https://github.com/abseil/abseil-cpp)), the same cache took a warm build from 527–548 seconds cold to 131–140 seconds at the default `--jobs=4`. With `--jobs=HOST_CPUS*8`, the same warm build took **19–29 seconds**. Bazel still limits local work by its own CPU and RAM accounting, so cold builds don't overload the machine.
+So raise it. The Codex benchmark uses `--jobs=HOST_CPUS*8`: 32 parallel actions on a 4-vCPU runner. Bazel still limits local work by its own CPU and RAM accounting, so cold builds don't overload the machine.
 
-The Codex result shows the other side. Its warm builds run 10,000 lookups, and in our profile each one averaged 1.7 seconds. The remaining 7 minutes is network round trips, not compilation, which is also why 8 vCPUs barely beat 4 once the cache is warm. On a large graph, cache latency sets the floor.
+Once the cache is warm, latency matters more than CPU. A warm Codex build runs 10,000 lookups, and in the Bazel profile each one averaged 1.7 seconds. The remaining 7 minutes is network round trips, not compilation, which is also why 8 vCPUs barely beat 4 once the cache is warm. On a large graph, cache latency sets the floor.
 
 ## Give the cache room on a slow first request
 
-One afternoon, warm runs that usually hit 100% dropped to 70–79% hits and took 85–87 seconds instead of about 20. The cache had lost nothing.
+A slow cache can look like a missing cache. If a lookup takes longer than the client timeout, Bazel counts it as a miss and compiles that step locally.
 
-A new cache server instance had started with cold database connections. Clients saw 2–3.8 seconds of latency, a 2-second client timeout counted those lookups as misses, and after three misses in a row a circuit breaker skipped the cache for 30 seconds. Each of those safeguards made sense alone. Together they turned a few slow seconds into half a minute of local compilation.
+A short timeout plus a circuit breaker makes this worse. Each one protects the build from a dead cache, but together they turn a few slow seconds on a fresh cache server into minutes of local compilation.
 
-The fix was a startup probe that opens connections before the instance takes traffic. If you put anything between Bazel and the cache, give it the patience of Bazel's own `--remote_timeout`, which defaults to 60 seconds.
+Warm new cache servers before they take traffic. If you put anything between Bazel and the cache, give it the patience of Bazel's own `--remote_timeout`, which defaults to 60 seconds.
 
 ## Check your hit rate
 
