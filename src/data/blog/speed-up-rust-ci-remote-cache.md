@@ -1,6 +1,6 @@
 ---
 author: Anurag Yadav
-pubDatetime: 2026-12-11T12:00:00Z
+pubDatetime: 2026-12-11T10:00:00Z
 title: "Speed up Rust CI: cut a 21-minute build to 7 minutes with a remote cache"
 slug: speed-up-rust-ci-remote-cache
 featured: true
